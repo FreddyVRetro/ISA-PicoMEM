@@ -80,7 +80,7 @@ PicoMEM 2.0    : New PicoMEM with RP2350 soldered onboard, DAC, RTC, front panel
    Memory emulation is used to add 8Kb of "Private" memory for the PicoMEM BIOS Usage.<br />
    PicoMEM Disks data transfer done via the emulated Memory.<br />
 
-- **ROM Emulation** for its internal BIOS and custom ROM loaded from the MicroSD. (Custom ROM not implemented yet)<br />
+- **ROM Emulation** for its internal BIOS and custom ROM loaded from the MicroSD.<br />
    The Board has its own BIOS, used to automatically detect/Extend/Configure the RAM emulation and select Floppy/Disk images.
 - **Floppy and Disk** "emulation" from .img files stored in uSD through FasFs and DosBOX int13h emulation code.
    Emulate 2 Floppy and 4 Disk (80h to 83h), Disk up to 4Gb (More later)
@@ -124,7 +124,7 @@ It can be used like a PicoMEM 1 and removed most of its limitation.
 **Performance increase / New hardware:**
 
 - Global performance increase thanks to the RP2350 at 360MHz (Vs RP2040 at 240MHz)
-- Zero wait RAM emulation moved from 128KB to 256KB
+- "Zero wait" RAM emulation moved from 128KB to 256KB
 - IOCHRDY Signal generation (used for PSRAM Memory emulation) moved from 120ns to 40ns, allowing for more PC to support EMS.
 - Global RAM/IO performance increase for more PC compatibility.
 - Now use QSPI PSRAM, for faster RAM/EMS emulation (only 1 Wait state)
