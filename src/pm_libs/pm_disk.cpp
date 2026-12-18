@@ -1490,6 +1490,14 @@ PM_INFO("[DSK][CFG] Open config.txt\n");
                 PM_INFO("[DSK][CFG] IRQ %d\n",res);
               }
         }
+        if (strstr(buf, "OLED ")) {
+           uint32_t res;
+           if (read_dec_from_config_line(buf,&res) && res>=1 && res<=3)
+              {
+                PM_OLED_Type=res;
+                PM_INFO("[DSK][CFG] OLED %u\n",(unsigned)res);
+              }
+        }
 #if !BOARD_PMJR
         if (strstr(buf, "TANDY")) {  // Disable all the emulation
           uint32_t res;

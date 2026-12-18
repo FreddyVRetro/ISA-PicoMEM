@@ -305,11 +305,38 @@ void oledInit(t_OledParams *oled)
         0xA6,  // display mode A6=normal, A7=inverse
         0x2E}; // stop scrolling
 
+    if (oled->ctlrType == CTRL_SH1106)
+    {
+        // The SH1106 uses page addressing and enables its DC-DC converter in oledSet_power().
+        uint8_t sh1106_params[] = {
+            0x00,       // command
+            0xAE,       // display off
+            0xD5, 0x50, // clock divider and oscillator frequency
+            0xA8, oled->height - 1, // multiplex ratio
+            0xD3, 0x00, // display offset
+            0x40,       // start line 0
+            0xA1,       // segment remap
+            0xC8,       // reversed COM scan direction
+            0xDA, 0x12, // alternative COM pin configuration
+            0x81, 0x7F, // contrast
+            0xD9, 0x22, // discharge and pre-charge periods
+            0xDB, 0x35, // VCOM deselect level
+            0xA4,       // display GDDRAM contents
+            0xA6};      // normal display
+#if USE_MY_I2C_WRITE
+        myI2cWriteBlocking(oled, sh1106_params, sizeof(sh1106_params), "oledInit()");
+#else
+        i2c_write_blocking(oled->i2c, oled->i2c_address, sh1106_params, sizeof(sh1106_params), false);
+#endif
+    }
+    else
+    {
 #if USE_MY_I2C_WRITE
     myI2cWriteBlocking(oled, params, sizeof(params), "oledInit()");
 #else
     i2c_write_blocking(oled->i2c, oled->i2c_address, params, sizeof(params), false);
 #endif    
+    }
 
     // Initialise the default font
     oled_setfont(oled_font6x8);
@@ -324,18 +351,26 @@ void oledInit(t_OledParams *oled)
 
 void oledSet_power(t_OledParams *oled, bool enable)
 {
+    bool sh1106 = oled->ctlrType == CTRL_SH1106;
 
     if (enable)
     {
-        uint8_t cmd[] = {
+        uint8_t ssd_cmd[] = {
             0x00,
             0x8D,  // enable charge pump
             0x14,
             0xAF};  // display on
+        uint8_t sh1106_cmd[] = {
+            0x00,
+            0xAE,       // display off before changing the converter setting
+            0xAD, 0x8B, // enable DC-DC converter
+            0xAF};      // display on
+        uint8_t *cmd = sh1106 ? sh1106_cmd : ssd_cmd;
+        size_t cmd_size = sh1106 ? sizeof(sh1106_cmd) : sizeof(ssd_cmd);
 #if USE_MY_I2C_WRITE     
-        myI2cWriteBlocking(oled, cmd, sizeof(cmd), "oledSet_power()");
+        myI2cWriteBlocking(oled, cmd, cmd_size, "oledSet_power()");
 #else
-        i2c_write_blocking(oled->i2c, oled->i2c_address, cmd, sizeof(cmd), false);
+        i2c_write_blocking(oled->i2c, oled->i2c_address, cmd, cmd_size, false);
 #endif
     }
     else
@@ -343,8 +378,8 @@ void oledSet_power(t_OledParams *oled, bool enable)
         uint8_t cmd[] = {
             0x00,
             0xAE, // display off
-            0x8D, // disable charge pump
-            0x10};
+            sh1106 ? 0xAD : 0x8D, // SH1106 DC-DC converter or SSD1306 charge pump
+            sh1106 ? 0x8A : 0x10}; // disable
 #if USE_MY_I2C_WRITE  
         myI2cWriteBlocking(oled, cmd, sizeof(cmd), "oledSet_power()");
 #else
