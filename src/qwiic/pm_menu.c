@@ -488,21 +488,15 @@ void pm_floppy_confirm_prev()
 
 void pm_floppy_confirm_select()
 {
-  if (floppy_confirm_index==0) 
-     {
-      PM_INFO("Floppy image %d confirmed: %s on A:\n", img_index, pm_img_list[img_index].name);
-      SelectImage(0,img_index+1, (FSizeName_t *) pm_img_list);
-      pm_disk_mount_fdd(0);    // Mount the FDD0
-      pm_menu_currmenu=SM_FLOPPY;
-      pm_sm_floppy_init();
-     } else {
-      PM_INFO("Floppy image %d confirmed: %s on B:\n", img_index, pm_img_list[img_index].name);
-      SelectImage(1,img_index+1, (FSizeName_t *) pm_img_list);
-      pm_disk_mount_fdd(1);    // Mount the FDD1
-      pm_menu_currmenu=SM_FLOPPY;
-      pm_sm_floppy_init();
-     }
+  // The picker includes a None row; SelectImage expects 0 for eject.
+  const bool eject = (img_index == 0);
+  SelectImage(floppy_confirm_index, eject ? 0 : img_index + 1, pm_img_list);
+  const bool success = pm_disk_mount_fdd(floppy_confirm_index);
   pm_disk_update_fdd_nb();
+  const char *message = eject ? "Disk Ejected" : "Image Mounted";
+  pm_display_floppy_status(success, success ? message : "Mount Failed");
+  pm_menu_currmenu = SM_FLOPPY_STATUS;
+  pm_menu_selected = false;
 }
 
 void pm_info_select()
@@ -775,6 +769,14 @@ void pm_menu_button_event(uint8_t buttons)
 
   pm_menu_lastevent = to_ms_since_boot(get_absolute_time());
   pm_display_contrast(CONTRAST_HIGH);
+
+  // Keep the mount result on screen until a button returns to the picker.
+  if (pm_menu_currmenu == SM_FLOPPY_STATUS && buttons != 0) {
+    pm_menu_currmenu = SM_FLOPPY;
+    pm_menu_selected = true;
+    pm_sm_floppy_init();
+    return;
+  }
 
   #if USE_CDROM
   if (pm_menu_currmenu == SM_CDROM_STATUS && buttons != 0) {

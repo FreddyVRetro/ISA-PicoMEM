@@ -53,6 +53,7 @@ extern "C" bool usb_msc_volume_ready(void);
 #endif
 
 extern volatile uint8_t * PMBIOS;  //
+extern volatile uint8_t g_fdd_media_changed[2]; // INT 13h media-change state
 
 // Dual-volume floppy/HDD navigation state.
 //   g_current_vol == 0xFF -> menu is at the virtual root, showing
@@ -314,36 +315,44 @@ uint8_t pm_mountfddimage(char *diskfilename, uint8_t fddnumber)
   return 0;
 	}
 
- // Mount the FDD from the config info
- // input : FDD number (0 or 1)
- void pm_disk_mount_fdd(uint8_t fdd_nb)
- {
-   char imgpath[64+30];
+// Apply a front-panel mount or eject to the selected drive.
+bool pm_disk_mount_fdd(uint8_t fdd_nb)
+{
+    const bool was_mounted = imageDiskList[fdd_nb] != NULL;
+    const uint8_t vol_bit = PM_Config->FDD_Attribute[fdd_nb] & 0x40;
 
-   f_close(&FDDfile[fdd_nb]); // Close the Floppy file
+    f_close(&FDDfile[fdd_nb]);
+    PM_Config->FDD_Attribute[fdd_nb] = fdd_nb;
+    delete imageDiskList[fdd_nb];
+    imageDiskList[fdd_nb] = NULL;
+    g_fdd_media_changed[fdd_nb] = 0;
 
-   PM_Config->FDD_Attribute[fdd_nb]=fdd_nb;
-   if (imageDiskList[fdd_nb]!=NULL) {
+    if ((PM_Config->FDD[fdd_nb].size >> 8) == 0xFE) {
+        PM_Config->FDD_Attribute[fdd_nb] = PM_Config->FDD[fdd_nb].size & 0x03;
+        return true;
+    }
+    if (PM_Config->FDD[fdd_nb].name[0] == '\0') return true;
+
+    // Use the same volume and folder that SelectImage saved from the picker.
+    char imgpath[64+30];
+    snprintf(imgpath, sizeof(imgpath), "%s%s%s.img", fdd_dir_for(vol_bit >> 6),
+             PM_Config->FDDPath[fdd_nb], PM_Config->FDD[fdd_nb].name);
+    if (pm_mountfddimage(imgpath, fdd_nb) || !imageDiskList[fdd_nb]->active) {
+        // An image with unsupported geometry may open but cannot serve reads.
+        f_close(&FDDfile[fdd_nb]);
         delete imageDiskList[fdd_nb];
-        imageDiskList[fdd_nb]=NULL;
-       }
-   if ((PM_Config->FDD[fdd_nb].size>>8)!=0xFE)
-           {
-            if (strcmp(PM_Config->FDD[fdd_nb].name,""))
-               {
-                sprintf(imgpath, "0:/FLOPPY/%s%s.img",PM_Config->FDDPath[fdd_nb], PM_Config->FDD[fdd_nb].name);
-                 
-                PM_INFO("FDD%d: %s\n",fdd_nb,imgpath);
-               
-                int8_t mountres=pm_mountfddimage(imgpath,fdd_nb);       // Mount the floppy image
-                if (!mountres) PM_Config->FDD_Attribute[fdd_nb]=0x80;   // res=0 > PicoMEM Disk
-               } else PM_INFO("FDD%d: None\n",fdd_nb);
-           } else  // Not an image, but a Physical disk redirection
-           {
-             PM_Config->FDD_Attribute[fdd_nb]=((uint8_t) PM_Config->FDD[fdd_nb].size)&0x03;
-             PM_INFO("PC Floppy nb: %x %x",(uint8_t) PM_Config->FDD[fdd_nb].size,PM_Config->FDD_Attribute[fdd_nb]);
-           }
- }
+        imageDiskList[fdd_nb] = NULL;
+        PM_Config->FDD[fdd_nb].name[0] = '\0';
+        PM_Config->FDD[fdd_nb].size = 0;
+        PM_Config->FDDPath[fdd_nb][0] = '\0';
+        return false;
+    }
+
+    // A replacement needs the existing not-ready then media-changed sequence.
+    g_fdd_media_changed[fdd_nb] = was_mounted ? 2 : 1;
+    PM_Config->FDD_Attribute[fdd_nb] = 0x80 | vol_bit;
+    return true;
+}
 
 void pm_disk_update_fdd_nb()
 {
@@ -788,7 +797,8 @@ uint8_t SelectImage(uint8_t device,uint8_t imageid, FSizeName_t *DiskListPrt)
     FSizeName_t *DSKLIST=DiskListPrt;  // Pointer to the 128 file size/name
 
     imageid--;  // Remove the "None" from the list
-    PM_INFO("SelectImage: device %d imageid %d (%s) vol %d\n",device,imageid,DSKLIST[imageid].name,g_current_vol);
+    PM_INFO("SelectImage: device %d imageid %d (%s) vol %d\n",device,imageid,
+            imageid == 0xFF ? "None" : DSKLIST[imageid].name,g_current_vol);
     // Bit 6 of FDD_Attribute / HDD_Attribute encodes the source volume
     // (0 = SD, 1 = USB). If the user is somehow at the virtual root
     // when this fires (shouldn't happen -- the lister returns only

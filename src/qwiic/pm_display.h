@@ -28,7 +28,7 @@ extern "C" {
 
 #define D_IMG_LIST    40
 #define D_FDD_CONF    41    // Floppy confirm
-#define D_CDROM_STATUS   42 // CD mount status message
+#define D_MOUNT_STATUS   42 // Floppy or CD mount status message
 #define D_CDAUDIO_STATUS 43 // CD audio playback status (play/pause/seek)
 
 #define CONTRAST_HIGH 0x80
@@ -53,6 +53,7 @@ bool pm_display_init(uint8_t oled_type);
 
 void pm_display_img_list(uint8_t img_index, uint8_t img_list_nb, FSizeName_t *pm_img_list);
 void pm_display_floppy_confirm(uint8_t choice);
+void pm_display_floppy_status(bool success, const char *msg);
 void pm_display_cdrom_confirm(bool eject, uint8_t choice);
 void pm_display_cdrom_status(bool success, const char *msg);
 void pm_display_cdrom_audio_status(uint8_t track, const char *state, const char *msg);

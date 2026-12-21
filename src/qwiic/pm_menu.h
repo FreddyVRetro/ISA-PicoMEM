@@ -22,6 +22,7 @@ extern "C" {
 #if USE_CD_AUDIO
 #define SM_CDROM_AUDIO_STATUS 8
 #endif
+#define SM_FLOPPY_STATUS 9
 
 void pm_menu_button_event(uint8_t buttons);
 void pm_menu_bluetooth_refresh(void);

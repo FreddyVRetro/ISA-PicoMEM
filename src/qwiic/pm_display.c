@@ -608,24 +608,29 @@ void pm_display_cdrom_confirm(bool eject, uint8_t choice)
   pm_display.hc_delay=50;
 }
 
-void pm_display_cdrom_status(bool success, const char *msg)
+// Use the same status layout for both media pickers.
+static void pm_display_mount_status(const char *header, bool success, const char *msg)
 {
-  pm_display.screen=D_CDROM_STATUS;
+  pm_display.screen=D_MOUNT_STATUS;
   oledClear(&dev_oled_screen, BLACK);
   oled_setfont(oled_font8x8mdos);
-  const char *header =  "- Mount CD-ROM -";
   oledDraw_line(&dev_oled_screen, 0, 10, dev_oled_screen.width-1, 10, WHITE);
   oledDraw_string(&dev_oled_screen,0,0, header, WHITE);
-  if (success) {
-    const char *line = "Image Mounted";
-    oledDraw_string(&dev_oled_screen, 8*2, 8*2, line, WHITE);
-  } else {
-    const char *line = msg ? msg : "Unknown error";
-    oledDraw_string(&dev_oled_screen, 0, 8*2, line, WHITE);
-  }
+  oledDraw_string(&dev_oled_screen, success ? 8*2 : 0, 8*2,
+                  msg ? msg : "Unknown error", WHITE);
   oledDisplay(&dev_oled_screen);
   pm_display_contrast(CONTRAST_HIGH);
   pm_display.hc_delay=80;
+}
+
+void pm_display_floppy_status(bool success, const char *msg)
+{
+  pm_display_mount_status("- Mount Floppy -", success, msg);
+}
+
+void pm_display_cdrom_status(bool success, const char *msg)
+{
+  pm_display_mount_status("- Mount CD-ROM -", success, success ? "Image Mounted" : msg);
 }
 
 void pm_display_cdrom_audio_status(uint8_t track, const char *state, const char *msg)
