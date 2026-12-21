@@ -76,6 +76,7 @@ If not, see <https://www.gnu.org/licenses/>.
 
 //DOSBOX Code
 #include "dosbox/bios_disk.h"
+extern volatile uint8_t g_fdd_media_changed[2];
 #include "bios_wrappers/bios_int13h.h"
 #include "bios_wrappers/bios_int21h.h"
 
@@ -1998,6 +1999,9 @@ watchdog_disable();
  
        for (int i=0;i<2;i++)
          {
+           // The hotkey passes the command byte in BH and the changed drive in BL.
+           const bool hotkey_mount = PM_CmdDataH == CMD_FDD_Mount && PM_CmdDataL == i;
+           const bool was_mounted = imageDiskList[i] != NULL;
            f_close(&FDDfile[i]);
            uint8_t vol_bit = PM_Config->FDD_Attribute[i] & 0x40;
            PM_Config->FDD_Attribute[i] = i | vol_bit;          
@@ -2037,6 +2041,8 @@ watchdog_disable();
                 int8_t mountres=pm_mountfddimage(imgpath,i);       // Mount the floppy image
                 if (!mountres) {
                     PM_Config->FDD_Attribute[i] = 0x80 | vol_bit;  // mounted, keep vol bit
+                    // Use the same not-ready / media-changed sequence as the front panel.
+                    if (hotkey_mount) g_fdd_media_changed[i] = was_mounted ? 2 : 1;
                 } else {
                     // Mount failed (file missing, wrong size, corrupt header,
                     // etc.). Clear the slot so the BIOS menu / screenpad

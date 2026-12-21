@@ -87,6 +87,7 @@ CSF2F3_Pressed:		; Swap Floppy (AL = A:0 B:1)
 		PUSH CX
 
 		PUSH AX
+		MOV BH,PAGE ; Save the cursor on the page used by the picker
 	    MOV AH,03h  ; GET Cursor position(DH DL)
 	    INT 10h
 		POP AX
@@ -96,13 +97,14 @@ CSF2F3_Pressed:		; Swap Floppy (AL = A:0 B:1)
 
 		CMP byte [Conf_Changed],0
 		JE SkipMountFDD
+		MOV BH,CMD_FDD_Mount      ; Mark a hotkey mount and pass the changed drive in BL
+		MOV BL,[SubMenu_Current]
 		CALL BIOS_MountFDD
         CALL FDD_UpdateBIOSVar
 SkipMountFDD:
 
 		POP DX		; Restore Cursor Position
-		MOV AH,02	; Set Cursor position
-		INT 10h
+		CALL BIOS_SetCursorPosDX ; The mount command uses BH, so reload the video page
 		JMP PM_Int09h_Skip
 
 SCI_Pressed:

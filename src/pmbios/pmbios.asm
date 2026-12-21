@@ -777,7 +777,8 @@ PM_InstallIRQ13:
     printstr_w STR_DiskMount
 %endif
 
-	CALL BIOS_MountFDD	
+	XOR BX,BX                 ; Boot mount has no media change to report
+	CALL BIOS_MountFDD
 	
     MOV AH,CMD_HDD_Mount
 	CALL PM_SendCMD           ; Do CMD_HDD_Mount Command
@@ -1843,10 +1844,10 @@ IRQCMD_IRQ10:
 		RET
 
 ; Include the keyboard interrupt handler for IRQ 9 (hardware IRQ 1)
-#include "int9_kbd.asm"
+%include "int9_kbd.asm"
 
 ; Include the Int13h PicoMEM BIOS Functions (in IRQ 13h)
-#include "int13_pmbios.asm"
+%include "int13_pmbios.asm"
 
 ; Include the Int13h Disk BIOS Emulation (IRQ 13h)
 %include "int13_disk.asm"
