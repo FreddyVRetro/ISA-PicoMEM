@@ -7,7 +7,7 @@ extern "C" {
 #endif
 
 uint8_t pm_mountfddimage(char *diskfilename, uint8_t fddnumber);
-void    pm_disk_mount_fdd(uint8_t fdd_nb);
+bool    pm_disk_mount_fdd(uint8_t fdd_nb);
 void    pm_disk_update_fdd_nb();
 
 uint8_t pm_mounthddimage(char *diskfilename, uint8_t hddnumber);
