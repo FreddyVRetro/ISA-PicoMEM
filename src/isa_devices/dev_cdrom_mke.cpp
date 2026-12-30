@@ -53,6 +53,11 @@ extern "C" {
 
 uint8_t dev_cdr_install(uint16_t baseport)
 {
+ // Port 0 means disabled; never claim the PC's DMA controller ports.
+ if (baseport == 0) {
+   dev_cdr_remove();
+   return 0;
+ }
  PM_INFO("[CDR] Install MKE CDR device (%x)\n",baseport);  
  if (!dev_cdrom_mke.active)   // Don't re enable if active
   {
